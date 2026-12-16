@@ -1,5 +1,5 @@
 # Find_introgressed_segments
-Find introgressed segments from an msprime simulation. Here are two examples you can run:
+Find introgressed segments from an msprime simulation. 
 
 ```note
 usage: Keeptrack_of_introgressed.py [-h] -demography DEMOGRAPHY -samples
@@ -32,10 +32,10 @@ optional arguments:
                         {mtsfile}.mts.seed_{seed}.iteration_{iteration}.trees
                         (default: )
 ```
-
-
-
+Here are two examples you can run:
 ```note
+
+
 # try this
 python Keeptrack_of_introgressed.py -samples=samples.json -demography=Demography1.yaml
 
