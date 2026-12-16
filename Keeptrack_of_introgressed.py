@@ -11,6 +11,11 @@ import json
 # Parameters for demography (plot with demes)
 # -----------------------------------------------------------------------------------------------------
 
+
+
+
+
+
 def get_introgressed_segments(ts):
     """
     Optimized version: loops through trees once and processes overlapping migrations.
@@ -78,7 +83,8 @@ def get_introgressed_segments(ts):
 
             for l in leaves:
                 #if l in Testpopulation:
-                introgressed_seg[l, admixinfo].append([tree_left, tree_right])
+                #introgressed_seg[l, admixinfo].append([tree_left, tree_right])
+                introgressed_seg[l, admixinfo].append([max(tree_left, int(mr.left)), min(tree_right, int(mr.right))])
 
     
     def merge_overlapping(temp_tuple):
@@ -113,6 +119,7 @@ def get_introgressed_segments(ts):
 parser = argparse.ArgumentParser(formatter_class=argparse.ArgumentDefaultsHelpFormatter)
 parser.add_argument("-demography", help="yaml file with demography", type=str, required=True)
 parser.add_argument("-samples", help="json file with samples", type=str, required=True)
+parser.add_argument("-singlesample", help="only print out haplotype 0", action='store_true', default = False)
 parser.add_argument("-outfile",  metavar = '', help="output name", type=str, default = '/dev/stdout')
 parser.add_argument("-printdemography", metavar = '', help='print demography and save to pdf', type=str, default = '')
 parser.add_argument("-seed",  metavar = '', help="set seed", type=int, default = 1234)
@@ -124,6 +131,10 @@ parser.add_argument("-recombination_rate",  metavar = '', help="genomewide recom
 
 parser.add_argument("-extrainfo", help='print snp positions and ages', action='store_true', default = False)
 parser.add_argument("-keepevents", metavar = '',help='filter events containing this word (or more words comma separated like Nea,Den)', type=str, default = '')
+
+parser.add_argument("-tsfile",  metavar = '', help="output tree sequence file as {tsfile}.ts.seed_{seed}.iteration_{iteration}.trees", type=str, default = '')
+parser.add_argument("-mtsfile",  metavar = '', help="output mutated tree sequence file as {mtsfile}.mts.seed_{seed}.iteration_{iteration}.trees", type=str, default = '')
+
 
 args = parser.parse_args()
 
@@ -184,7 +195,7 @@ with open(args.outfile, 'w') as out:
 
     HEADER = ['iteration', 'haplotype', 'pop', 'start', 'end','length', 'admix_event', 'admixtime', 'snps', '\t'.join(ARCHAIC_GENOME_SAMPLES)]
     if args.extrainfo:
-        HEADER += ['snp_positions', 'snp_ages' , 'matches']
+        HEADER += ['snp_positions', 'snp_ages' , 'matches', 'derived_snps', 'overlapping_segments'] 
 
     print(*HEADER, sep = '\t', file = out)
 
@@ -199,6 +210,10 @@ with open(args.outfile, 'w') as out:
             record_migrations=True,
             random_seed=iteration + args.seed)
 
+
+        if args.tsfile != '':
+            ts.dump(args.tsfile + f'.ts.seed_{args.seed}.iteration_{iteration}.trees')
+
         introgressed_segments = get_introgressed_segments(ts)
         introgressed_segments_dict = defaultdict(int)
         introgressed_snp_ages = defaultdict(list)
@@ -209,11 +224,15 @@ with open(args.outfile, 'w') as out:
 
         mts = msprime.sim_mutations(ts, rate=args.mutation_rate, random_seed=args.seed)
 
+        if args.mtsfile != '':
+            mts.dump(args.mtsfile + f'.mts.seed_{args.seed}.iteration_{iteration}.trees')
+
         # sort by left coordinate
         introgressed_segments.sort(key=lambda x: x[2])
 
         intro_segment_idx = 0
         overlapping_introgressed_segmets = []
+        frequencies = defaultdict(int)
 
         for var in mts.variants():
 
@@ -238,12 +257,14 @@ with open(args.outfile, 'w') as out:
 
             for (haplotype, pop, start, end,  admix_event, admixtime) in overlapping_introgressed_segmets:
 
+                frequencies[str(pos), 'all'] += 1
+
                 if var.genotypes[haplotype] == 0:
                     continue
 
                 #print(haplotype, pop, start, end,  admix_event, admixtime)
                 ID = f'{haplotype}|{pop}|{admix_event}|{admixtime}|{start}|{end}'
-                
+                frequencies[str(pos), 'derived'] += 1
 
                 which_archaic_matches = []
 
@@ -264,11 +285,14 @@ with open(args.outfile, 'w') as out:
                 introgressed_snp_ages[ID, 'match'].append(which_archaic_matches)
 
 
+
         introgressed_segments.sort(key=lambda x: (x[0], x[2]))
         for (haplotype, pop, start, end,  admix_event, admixtime) in introgressed_segments:
+
+
             
 
-            OUTPUT = [haplotype, pop, start, end,  admix_event, admixtime]
+            OUTPUT = [iteration, haplotype, pop, start, end, end - start, admix_event, admixtime]
             ID = f'{haplotype}|{pop}|{admix_event}|{admixtime}|{start}|{end}'
             
             snps = introgressed_segments_dict[ID, 'snps']
@@ -280,7 +304,14 @@ with open(args.outfile, 'w') as out:
                 snp_position = ','.join([x for x in introgressed_snp_ages[ID, 'snp_positions']])
                 matches = ','.join([x for x in introgressed_snp_ages[ID, 'match']])
 
-                OUTPUT += [snp_position, snp_ages, matches]
+                snps_derived_counts = ','.join([str(frequencies[x, 'derived']) for x in snp_position.split(',')])
+                overlapping_segments = ','.join([str(frequencies[x, 'all']) for x in snp_position.split(',')])
+
+                OUTPUT += [snp_position, snp_ages, matches, snps_derived_counts, overlapping_segments]
+
+
+            if args.singlesample and haplotype != 0:
+                continue
 
             if any([keyword in admix_event for keyword in keywords]):
                 print(*OUTPUT, sep = '\t', file = out)

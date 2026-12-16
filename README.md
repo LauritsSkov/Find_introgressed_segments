@@ -3,15 +3,18 @@ Find introgressed segments from an msprime simulation. Here are two examples you
 
 ```note
 usage: Keeptrack_of_introgressed.py [-h] -demography DEMOGRAPHY -samples
-                                    SAMPLES [-outfile] [-printdemography]
-                                    [-seed] [-iterations] [-genomesize]
-                                    [-mutation_rate] [-recombination_rate]
-                                    [-extrainfo] [-keepevents]
+                                    SAMPLES [-singlesample] [-outfile]
+                                    [-printdemography] [-seed] [-iterations]
+                                    [-genomesize] [-mutation_rate]
+                                    [-recombination_rate] [-extrainfo]
+                                    [-keepevents] [-tsfile] [-mtsfile]
 
 optional arguments:
   -h, --help            show this help message and exit
-  -demography           yaml file with demography (default: None) < REQUIRED
-  -samples              json file with samples (default: None)    < REQUIRED
+  -demography DEMOGRAPHY
+                        yaml file with demography (default: None)
+  -samples SAMPLES      json file with samples (default: None)
+  -singlesample         only print out haplotype 0 (default: False)
   -outfile              output name (default: /dev/stdout)
   -printdemography      print demography and save to pdf (default: )
   -seed                 set seed (default: 1234)
@@ -22,6 +25,12 @@ optional arguments:
   -extrainfo            print snp positions and ages (default: False)
   -keepevents           filter events containing this word (or more words
                         comma separated like Nea,Den) (default: )
+  -tsfile               output tree sequence file as
+                        {tsfile}.ts.seed_{seed}.iteration_{iteration}.trees
+                        (default: )
+  -mtsfile              output mutated tree sequence file as
+                        {mtsfile}.mts.seed_{seed}.iteration_{iteration}.trees
+                        (default: )
 ```
 
 
